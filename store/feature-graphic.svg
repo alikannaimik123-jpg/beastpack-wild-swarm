@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="1024" height="500">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1c2d4d" />
+      <stop offset="52%" stop-color="#3a335e" />
+      <stop offset="100%" stop-color="#221738" />
+    </linearGradient>
+    <radialGradient id="halo" cx="76%" cy="32%" r="36%">
+      <stop offset="0%" stop-color="#ff52b8" stop-opacity="0.45" />
+      <stop offset="55%" stop-color="#a855f7" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#000" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff099" />
+      <stop offset="100%" stop-color="#e0881f" />
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="500" fill="url(#sky)" />
+  <rect width="1024" height="500" fill="url(#halo)" />
+
+  <!-- Mountain silhouettes & twinkling stars -->
+  <g fill="#fff5bd" opacity="0.8">
+    <circle cx="540" cy="70" r="3" /><circle cx="620" cy="110" r="2.2" /><circle cx="910" cy="72" r="3" />
+    <circle cx="960" cy="150" r="2" /><circle cx="480" cy="140" r="2.2" /><circle cx="680" cy="52" r="2.5" />
+  </g>
+  <polygon points="340,356 540,148 740,356" fill="#232c47" />
+  <polygon points="540,148 594,204 540,192 486,204" fill="#cfe4f5" />
+  <polygon points="640,370 860,170 1024,370" fill="#1d1833" />
+
+  <!-- Scenic Meadow ground & dirt lane -->
+  <rect x="0" y="346" width="1024" height="154" fill="#639e45" />
+  <path d="M0 374 Q512 340 1024 388 L1024 446 Q512 396 0 434 Z" fill="#8c7143" />
+  <path d="M0 382 Q512 348 1024 396 L1024 438 Q512 388 0 426 Z" fill="#e2c588" />
+
+  <!-- Towering Eclipse Dragon Silhouette (upper-right!) -->
+  <g transform="translate(800, 178)">
+    <circle cx="0" cy="-12" r="92" fill="none" stroke="#ffd966" stroke-width="5" stroke-dasharray="22 14" opacity="0.72" />
+    <path d="M-20 -10 L-128 -86 L-172 -44 L-126 14 L-90 42 L-34 22 Z" fill="#3b1552" stroke="#0e0717" stroke-width="6" />
+    <path d="M20 -10 L128 -86 L172 -44 L126 14 L90 42 L34 22 Z" fill="#3b1552" stroke="#0e0717" stroke-width="6" />
+    <circle cx="-110" cy="-34" r="3.5" fill="#fff5bd" /><circle cx="112" cy="-32" r="3.5" fill="#fff5bd" />
+    <ellipse cx="0" cy="18" rx="64" ry="56" fill="#2d1c42" stroke="#0e0717" stroke-width="7" />
+    <circle cx="0" cy="24" r="20" fill="#ff52b8" stroke="#0e0717" stroke-width="4" />
+    <circle cx="0" cy="24" r="8" fill="#fff9d6" />
+    <polygon points="-24,-46 -58,-102 2,-56" fill="#ff52b8" stroke="#0e0717" stroke-width="5" />
+    <polygon points="24,-46 58,-102 -2,-56" fill="#ff52b8" stroke="#0e0717" stroke-width="5" />
+    <ellipse cx="0" cy="-42" rx="38" ry="26" fill="#2d1c42" stroke="#0e0717" stroke-width="6" />
+    <ellipse cx="-14" cy="-46" rx="9" ry="5.5" fill="#ffdf6b" />
+    <ellipse cx="14" cy="-46" rx="9" ry="5.5" fill="#ffdf6b" />
+  </g>
+
+  <!-- Hero Pack Leader + Capybara Monk + ★3 Pebble Knight -->
+  <g transform="translate(565, 366)">
+    <ellipse cx="0" cy="40" rx="54" ry="18" fill="none" stroke="#ffe066" stroke-width="5" />
+    <path d="M-10 -6 Q-56 12 -64 36 L-26 32 Z" fill="#d95341" stroke="#19120e" stroke-width="5" />
+    <ellipse cx="0" cy="14" rx="32" ry="26" fill="#2d86a8" stroke="#19120e" stroke-width="5" />
+    <circle cx="2" cy="-14" r="26" fill="#f5d2b0" stroke="#19120e" stroke-width="5" />
+    <ellipse cx="0" cy="-32" rx="44" ry="11" fill="#f2c968" stroke="#19120e" stroke-width="5" />
+    <polygon points="-24,-34 -6,-68 24,-34" fill="#f2c968" stroke="#19120e" stroke-width="5" />
+    <circle cx="-4" cy="-12" r="5" fill="#19120e" /><circle cx="14" cy="-12" r="5" fill="#19120e" />
+    <line x1="38" y1="36" x2="46" y2="-40" stroke="#5c3c22" stroke-width="7" stroke-linecap="round" />
+    <circle cx="48" cy="-36" r="13" fill="#ffe88a" stroke="#19120e" stroke-width="4" />
+  </g>
+
+  <!-- Capybara Monk -->
+  <g transform="translate(705, 386)">
+    <ellipse cx="0" cy="30" rx="46" ry="16" fill="none" stroke="#ffd45c" stroke-width="4.5" />
+    <ellipse cx="0" cy="4" rx="42" ry="34" fill="#a6764c" stroke="#291a0e" stroke-width="5" />
+    <ellipse cx="2" cy="-30" rx="14" ry="11" fill="#ffae3b" stroke="#291a0e" stroke-width="4" />
+    <path d="M-8 -4 Q-3 2 2 -4 M12 -4 Q17 2 22 -4" stroke="#291a0e" stroke-width="4" fill="none" stroke-linecap="round" />
+  </g>
+
+  <!-- ★3 Pebble Knight -->
+  <g transform="translate(835, 372)">
+    <ellipse cx="0" cy="36" rx="48" ry="16" fill="none" stroke="#ffe066" stroke-width="4.5" />
+    <circle cx="0" cy="0" r="34" fill="#8d99a6" stroke="#1d1c24" stroke-width="5" />
+    <polygon points="-14,-36 -8,-58 0,-42 8,-58 14,-36" fill="#ffe066" stroke="#241806" stroke-width="4" />
+    <rect x="-2" y="-12" width="32" height="14" rx="4" fill="#1b222e" />
+    <circle cx="8" cy="-5" r="4" fill="#ffe86b" /><circle cx="20" cy="-5" r="4" fill="#ffe86b" />
+    <rect x="14" y="2" width="28" height="36" rx="8" fill="#e8a92b" stroke="#1d1c24" stroke-width="5" />
+  </g>
+
+  <!-- Left Title Typography -->
+  <g transform="translate(56, 134)">
+    <rect x="0" y="-26" width="318" height="30" rx="15" fill="#1d2842" stroke="#ffd45c" stroke-width="2" />
+    <text x="159" y="-6" text-anchor="middle" font-family="Arial, sans-serif" font-weight="800" font-size="13" fill="#ffe89e" letter-spacing="1.8">27 BEASTS • 16 SKINS • OFFLINE</text>
+    <text x="0" y="64" font-family="Arial, sans-serif" font-weight="900" font-size="78" fill="url(#gold)" stroke="#2b1406" stroke-width="4">BEASTPACK</text>
+    <rect x="0" y="84" width="266" height="44" rx="22" fill="#2c6ed1" stroke="#e6f4ff" stroke-width="3" />
+    <text x="133" y="114" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="22" fill="#ffffff" letter-spacing="4">WILD SWARM</text>
+    <text x="2" y="168" font-family="Arial, sans-serif" font-weight="700" font-size="19" fill="#f7eed6">Roam open biomes • Evolve ★3 • Slay the Eclipse Dragon</text>
+  </g>
+</svg>
