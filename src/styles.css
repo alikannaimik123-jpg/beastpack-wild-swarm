@@ -611,13 +611,12 @@ button {
 .modal-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(10, 12, 22, 0.8);
+  background: rgba(10, 12, 22, 0.86);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 12px;
   z-index: 60;
-  backdrop-filter: blur(4px);
 }
 .draft-shell {
   width: min(850px, 96vw);

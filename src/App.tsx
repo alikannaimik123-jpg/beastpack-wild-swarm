@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
 import { MonsterPortrait } from './components/MonsterPortrait';
 import { BestiaryModal, CampModal, DraftOverlay, SettingsModal, WardrobeModal } from './components/Overlays';
 import { getEvolvedStats } from './game/draft';
@@ -204,21 +205,22 @@ export const App: React.FC = () => {
 
         eng.step(dt);
 
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const isMobile = Capacitor.isNativePlatform() || /Android|iPhone|iPad/i.test(navigator.userAgent);
+        const dpr = Math.min(isMobile ? 1.25 : 1.75, window.devicePixelRatio || 1);
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
           canvas.width = Math.round(w * dpr);
           canvas.height = Math.round(h * dpr);
         }
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false });
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           drawWorld(ctx, eng, w, h, joyRef.current, screenRef.current !== 'title');
         }
 
         hudTimerRef.current += dt;
-        if (hudTimerRef.current >= 0.1) {
+        if (hudTimerRef.current >= 0.16) {
           hudTimerRef.current = 0;
           setHud(eng.getSnapshot());
         }

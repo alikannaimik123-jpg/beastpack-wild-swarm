@@ -925,12 +925,9 @@ export function drawChibiCreature(
       const coreGlow = enraged ? 'rgba(255, 232, 120, 0.55)' : 'rgba(255, 118, 40, 0.38)';
       const slamLift = swing * r * 0.55;
 
-      // Ambient magma glow behind chest
-      const cg = ctx.createRadialGradient(0, -r * 0.05, r * 0.1, 0, -r * 0.05, r * 1.45);
-      cg.addColorStop(0, coreGlow);
-      cg.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = cg;
-      ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 1.45, 0, Math.PI * 2); ctx.fill();
+      // Ambient magma glow behind chest (no per-frame gradient allocation!)
+      ctx.fillStyle = coreGlow;
+      ctx.beginPath(); ctx.arc(0, -r * 0.05, r * 1.25, 0, Math.PI * 2); ctx.fill();
 
       // Heavy stomping stone boots
       const step = Math.sin(time * 8) * r * 0.12;
@@ -1042,11 +1039,8 @@ export function drawChibiCreature(
       ctx.save();
       ctx.translate(0, -r * 0.2);
       ctx.rotate(time * (enraged ? 2.1 : 0.7));
-      const haloGrad = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.5);
-      haloGrad.addColorStop(0, enraged ? 'rgba(255, 82, 184, 0.52)' : 'rgba(170, 82, 255, 0.36)');
-      haloGrad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = haloGrad;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = enraged ? 'rgba(255, 82, 184, 0.28)' : 'rgba(170, 82, 255, 0.22)';
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.42, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = enraged ? '#ffdf6b' : 'rgba(255, 212, 92, 0.65)';
       ctx.lineWidth = lw * 0.85;
       ctx.setLineDash([r * 0.32, r * 0.24]);
@@ -1335,11 +1329,10 @@ export function drawHeroRig(
 
   const orbX = r * 1.02;
   const orbY = -r * 0.84 + Math.sin(time * 6) * r * 0.06;
-  const lg = ctx.createRadialGradient(orbX, orbY, r * 0.05, orbX, orbY, r * (0.75 + castAnim * 0.35));
-  lg.addColorStop(0, skin.glowColor);
-  lg.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = lg;
-  ctx.beginPath(); ctx.arc(orbX, orbY, r * (0.75 + castAnim * 0.35), 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.28;
+  ctx.fillStyle = skin.glowColor;
+  ctx.beginPath(); ctx.arc(orbX, orbY, r * (0.72 + castAnim * 0.32), 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 1;
 
   ctx.strokeStyle = out;
   ctx.lineWidth = lw * 0.8;

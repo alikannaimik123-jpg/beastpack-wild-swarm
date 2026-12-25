@@ -4,15 +4,14 @@ import { BIOME_META, WORLD_HEIGHT, WORLD_WIDTH, getMonsterDef } from './monsters
 import { getHeroSkin, getPackSkin } from './skins';
 import type { BiomeId } from './types';
 
-function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time: number) {
+const BIOME_CANVAS_CACHE = new Map<BiomeId, HTMLCanvasElement>();
+
+function paintStaticBiome(ctx: CanvasRenderingContext2D, biome: BiomeId) {
   const meta = BIOME_META[biome];
   ctx.fillStyle = meta.ground;
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
 
-  // Winding scenic path / arena center
   if (biome === 'meadow') {
-    // Subtle sunbeam shafts from upper-left
-    ctx.save();
     const beamGrad = ctx.createLinearGradient(0, 0, 720, 620);
     beamGrad.addColorStop(0, 'rgba(255, 244, 180, 0.14)');
     beamGrad.addColorStop(1, 'rgba(255, 244, 180, 0)');
@@ -23,9 +22,7 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
     ctx.beginPath();
     ctx.moveTo(620, 0); ctx.lineTo(820, 0); ctx.lineTo(1160, WORLD_HEIGHT); ctx.lineTo(900, WORLD_HEIGHT);
     ctx.closePath(); ctx.fill();
-    ctx.restore();
 
-    // Recessed darker dirt road rim + bright sandy center
     const drawRoad = (expand: number, color: string) => {
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -40,13 +37,11 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
     drawRoad(0, meta.accent);
     drawRoad(-24, '#e6cc93');
 
-    // Pebbles & wildflowers flanking the lane
     for (let i = 0; i < 48; i++) {
       const tx = ((i * 197 + 45) % (WORLD_WIDTH - 80)) + 40;
       const ty = ((i * 131 + 70) % (WORLD_HEIGHT - 120)) + 60;
       const roadCenter = WORLD_HEIGHT * (0.56 - (tx / WORLD_WIDTH - 0.5) * 0.08 + Math.sin(tx * 0.005) * 0.03);
       if (Math.abs(ty - roadCenter) < 92) {
-        // Small warm pebbles along road shoulder
         if (i % 4 === 0 && Math.abs(ty - roadCenter) > 58) {
           ctx.fillStyle = '#b89b6a';
           ctx.beginPath();
@@ -71,7 +66,6 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
         ctx.lineTo(tx + 14, ty - 8);
         ctx.stroke();
       } else if (i % 5 === 1) {
-        // Wildflower cluster
         const fc = i % 2 === 0 ? '#fff6d6' : '#ffcf5c';
         ctx.fillStyle = fc;
         ctx.beginPath();
@@ -87,8 +81,7 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
       }
     }
 
-    // Mossy boulders & rustic fence posts
-    const rocks = [[360, 195], [1050, 210], [520, 690], [920, 645]];
+    const rocks = [[360, 195], [1050, 210], [520, 690], [920, 645], [1560, 280], [1820, 920]];
     for (const [rx, ry] of rocks) {
       ctx.fillStyle = 'rgba(0,0,0,0.22)';
       ctx.beginPath(); ctx.ellipse(rx, ry + 11, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
@@ -97,7 +90,6 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
       ctx.fillStyle = '#5c9e47';
       ctx.beginPath(); ctx.ellipse(rx - 5, ry - 7, 11, 5, -0.2, 0, Math.PI * 2); ctx.fill();
     }
-    // Fence segment along upper-left edge
     ctx.strokeStyle = '#5c3c22'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(155, 165); ctx.lineTo(295, 165); ctx.moveTo(155, 179); ctx.lineTo(295, 179); ctx.stroke();
     for (const fx of [165, 225, 285]) {
@@ -105,11 +97,11 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
       ctx.fillRect(fx - 5, 152, 10, 38); ctx.strokeRect(fx - 5, 152, 10, 38);
     }
 
-    // Clustered perimeter pines & round oaks
     const trees: [number, number, number][] = [
       [85, 105, 1.05], [140, 82, 0.85], [315, 76, 1.0], [540, 86, 0.92], [595, 100, 0.78],
-      [890, 78, 1.0], [1160, 82, 1.05], [1220, 104, 0.82], [1345, 108, 1.0],
+      [890, 78, 1.0], [1160, 82, 1.05], [1220, 104, 0.82], [1345, 108, 1.0], [1760, 96, 1.0], [2020, 118, 0.9],
       [96, 755, 1.05], [160, 775, 0.85], [385, 772, 0.96], [760, 768, 1.02], [1080, 762, 1.0], [1330, 750, 1.05],
+      [1680, 1120, 1.0], [1980, 1080, 1.05],
     ];
     for (const [x, y, s] of trees) {
       ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -117,24 +109,9 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
       ctx.restore();
     }
 
-    // Wooden lantern post with warm aura
-    const glow = ctx.createRadialGradient(258, 323, 2, 258, 323, 52);
-    glow.addColorStop(0, 'rgba(255, 228, 128, 0.45)');
-    glow.addColorStop(1, 'rgba(255, 228, 128, 0)');
-    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(258, 323, 52, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#5c3c22'; ctx.strokeStyle = '#2b190b'; ctx.lineWidth = 2.5;
     ctx.fillRect(240, 310, 8, 44); ctx.strokeRect(240, 310, 8, 44);
     ctx.fillRect(240, 310, 20, 6);
-    ctx.fillStyle = '#fff0a6';
-    ctx.beginPath(); ctx.arc(258, 323, 7 + Math.sin(time * 4) * 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    // Floating sunlit pollen motes
-    for (let i = 0; i < 16; i++) {
-      const px = (i * 197 + time * (16 + (i % 5) * 3)) % WORLD_WIDTH;
-      const py = (i * 109 + Math.sin(time * 1.4 + i) * 24 + WORLD_HEIGHT) % WORLD_HEIGHT;
-      ctx.fillStyle = 'rgba(255, 248, 194, 0.55)';
-      ctx.beginPath(); ctx.arc(px, py, 2.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
-    }
   } else if (biome === 'frost') {
     ctx.fillStyle = meta.groundAlt;
     for (let i = 0; i < 20; i++) {
@@ -145,13 +122,12 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
     ctx.fillStyle = '#a3d9f0'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.ellipse(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.52, 245, 118, -0.05, 0, Math.PI * 2);
     ctx.fill(); ctx.stroke();
-    // Ice sheen & cracks
     ctx.fillStyle = 'rgba(255,255,255,0.35)';
     ctx.beginPath(); ctx.ellipse(WORLD_WIDTH * 0.45, WORLD_HEIGHT * 0.47, 92, 24, -0.15, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.moveTo(640, 405); ctx.lineTo(685, 430); ctx.lineTo(722, 412); ctx.stroke();
 
-    const shards = [[180, 160], [420, 120], [1060, 140], [1280, 220], [210, 690], [1160, 680]];
+    const shards = [[180, 160], [420, 120], [1060, 140], [1280, 220], [210, 690], [1160, 680], [1700, 340], [1860, 920]];
     for (const [x, y] of shards) {
       ctx.fillStyle = 'rgba(30,70,100,0.22)';
       ctx.beginPath(); ctx.ellipse(x, y + 20, 22, 8, 0, 0, Math.PI * 2); ctx.fill();
@@ -163,38 +139,14 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
     for (const [x, y] of [[120, 95], [185, 108], [700, 76], [1320, 95], [130, 760], [1300, 755]]) {
       drawPineTree(ctx, x, y, '#3f7694', '#edf7fc');
     }
-    // Falling snowflakes
-    for (let i = 0; i < 32; i++) {
-      const sx = (i * 173 + Math.sin(time * 0.9 + i) * 32 + WORLD_WIDTH) % WORLD_WIDTH;
-      const sy = (i * 89 + time * (38 + (i % 4) * 8)) % WORLD_HEIGHT;
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.beginPath(); ctx.arc(sx, sy, 2.2 + (i % 3), 0, Math.PI * 2); ctx.fill();
-    }
   } else if (biome === 'caldera') {
-    const lavaPulse = 0.55 + Math.sin(time * 3) * 0.2;
-    ctx.strokeStyle = `rgba(255, 118, 40, ${lavaPulse})`; ctx.lineWidth = 10; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(120, 0); ctx.lineTo(260, 240); ctx.lineTo(180, 520); ctx.lineTo(310, 820);
-    ctx.moveTo(1180, 0); ctx.lineTo(1060, 290); ctx.lineTo(1210, 580); ctx.lineTo(1090, 820);
-    ctx.stroke();
-    ctx.strokeStyle = `rgba(255, 224, 110, ${lavaPulse * 0.8})`; ctx.lineWidth = 3;
-    ctx.stroke();
-
     for (let i = 0; i < 24; i++) {
       const rx = (i * 193 + 90) % (WORLD_WIDTH - 120) + 60;
       const ry = (i * 137 + 90) % (WORLD_HEIGHT - 120) + 60;
       ctx.fillStyle = meta.groundAlt;
       ctx.beginPath(); ctx.ellipse(rx, ry, 28, 12, 0.2, 0, Math.PI * 2); ctx.fill();
     }
-    // Rising embers
-    for (let i = 0; i < 24; i++) {
-      const ex = (i * 151 + Math.sin(time * 2 + i) * 20) % WORLD_WIDTH;
-      const ey = WORLD_HEIGHT - ((i * 97 + time * (45 + (i % 4) * 14)) % WORLD_HEIGHT);
-      ctx.fillStyle = i % 2 === 0 ? '#ffad42' : '#ff6b35';
-      ctx.beginPath(); ctx.arc(ex, ey, 2.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
-    }
   } else {
-    // Starfall Sanctum: stone bricks + glowing rune ring + corner violet braziers!
     ctx.strokeStyle = 'rgba(18, 12, 32, 0.58)'; ctx.lineWidth = 3;
     for (let y = 0; y < WORLD_HEIGHT; y += 54) {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(WORLD_WIDTH, y); ctx.stroke();
@@ -203,25 +155,14 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
         ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 54); ctx.stroke();
       }
     }
-    const pulse = 0.34 + Math.sin(time * 2.4) * 0.1;
-    ctx.strokeStyle = `rgba(202, 130, 255, ${pulse})`; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.arc(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 265, 0, Math.PI * 2); ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 222, 0, Math.PI * 2); ctx.stroke();
-    // Braziers
     for (const [bx, by] of [[190, 175], [1250, 175], [190, 645], [1250, 645]]) {
-      const bg = ctx.createRadialGradient(bx, by, 4, bx, by, 58);
-      bg.addColorStop(0, 'rgba(205, 110, 255, 0.5)');
-      bg.addColorStop(1, 'rgba(205, 110, 255, 0)');
-      ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, 58, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(205, 110, 255, 0.16)';
+      ctx.beginPath(); ctx.arc(bx, by, 56, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#2d2438'; ctx.strokeStyle = '#140f1a'; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(bx, by, 18, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e699ff';
-      ctx.beginPath(); ctx.arc(bx, by - 4, 9 + Math.sin(time * 8 + bx) * 2, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  // Soft atmospheric vignette frame
   const grad = ctx.createRadialGradient(
     WORLD_WIDTH * 0.5,
     WORLD_HEIGHT * 0.5,
@@ -234,6 +175,103 @@ function drawBiomeBackground(ctx: CanvasRenderingContext2D, biome: BiomeId, time
   grad.addColorStop(1, 'rgba(10,8,16,0.42)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, WORLD_WIDTH, WORLD_HEIGHT);
+}
+
+function getBiomeCanvas(biome: BiomeId): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cached = BIOME_CANVAS_CACHE.get(biome);
+  if (cached) return cached;
+  const off = document.createElement('canvas');
+  off.width = WORLD_WIDTH;
+  off.height = WORLD_HEIGHT;
+  const octx = off.getContext('2d', { alpha: false });
+  if (!octx) return null;
+  paintStaticBiome(octx, biome);
+  BIOME_CANVAS_CACHE.set(biome, off);
+  return off;
+}
+
+function drawBiomeBackground(
+  ctx: CanvasRenderingContext2D,
+  biome: BiomeId,
+  time: number,
+  camX: number,
+  camY: number,
+  visibleW: number,
+  visibleH: number,
+) {
+  const cached = getBiomeCanvas(biome);
+  if (cached) {
+    const sx = Math.max(0, Math.floor(camX));
+    const sy = Math.max(0, Math.floor(camY));
+    const sw = Math.min(WORLD_WIDTH - sx, Math.ceil(visibleW) + 2);
+    const sh = Math.min(WORLD_HEIGHT - sy, Math.ceil(visibleH) + 2);
+    if (sw > 0 && sh > 0) ctx.drawImage(cached, sx, sy, sw, sh, sx, sy, sw, sh);
+  } else {
+    paintStaticBiome(ctx, biome);
+  }
+
+  // Lightweight live ambient overlays (no gradients, minimal draw calls)
+  if (biome === 'meadow') {
+    ctx.fillStyle = 'rgba(255, 228, 128, 0.28)';
+    ctx.beginPath(); ctx.arc(258, 323, 38, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff0a6'; ctx.strokeStyle = '#2b190b'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(258, 323, 7 + Math.sin(time * 4) * 1.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 248, 194, 0.55)';
+    for (let i = 0; i < 10; i++) {
+      const px = (i * 197 + time * (16 + (i % 5) * 3)) % WORLD_WIDTH;
+      const py = (i * 109 + Math.sin(time * 1.4 + i) * 24 + WORLD_HEIGHT) % WORLD_HEIGHT;
+      if (px < camX - 20 || px > camX + visibleW + 20 || py < camY - 20 || py > camY + visibleH + 20) continue;
+      ctx.beginPath(); ctx.arc(px, py, 2.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (biome === 'frost') {
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 18; i++) {
+      const sx = (i * 173 + Math.sin(time * 0.9 + i) * 32 + WORLD_WIDTH) % WORLD_WIDTH;
+      const sy = (i * 89 + time * (38 + (i % 4) * 8)) % WORLD_HEIGHT;
+      if (sx < camX - 20 || sx > camX + visibleW + 20 || sy < camY - 20 || sy > camY + visibleH + 20) continue;
+      ctx.beginPath(); ctx.arc(sx, sy, 2.2 + (i % 3), 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (biome === 'caldera') {
+    const lavaPulse = 0.55 + Math.sin(time * 3) * 0.2;
+    ctx.strokeStyle = `rgba(255, 118, 40, ${lavaPulse})`; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(120, 0); ctx.lineTo(260, 240); ctx.lineTo(180, 520); ctx.lineTo(310, 820);
+    ctx.moveTo(1180, 0); ctx.lineTo(1060, 290); ctx.lineTo(1210, 580); ctx.lineTo(1090, 820);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(255, 224, 110, ${lavaPulse * 0.8})`; ctx.lineWidth = 3;
+    ctx.stroke();
+    for (let i = 0; i < 14; i++) {
+      const ex = (i * 151 + Math.sin(time * 2 + i) * 20) % WORLD_WIDTH;
+      const ey = WORLD_HEIGHT - ((i * 97 + time * (45 + (i % 4) * 14)) % WORLD_HEIGHT);
+      if (ex < camX - 20 || ex > camX + visibleW + 20 || ey < camY - 20 || ey > camY + visibleH + 20) continue;
+      ctx.fillStyle = i % 2 === 0 ? '#ffad42' : '#ff6b35';
+      ctx.beginPath(); ctx.arc(ex, ey, 2.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
+    }
+  } else {
+    const pulse = 0.34 + Math.sin(time * 2.4) * 0.1;
+    ctx.strokeStyle = `rgba(202, 130, 255, ${pulse})`; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.arc(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 265, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(WORLD_WIDTH * 0.5, WORLD_HEIGHT * 0.5, 222, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e699ff';
+    for (const [bx, by] of [[190, 175], [1250, 175], [190, 645], [1250, 645]]) {
+      ctx.beginPath(); ctx.arc(bx, by - 4, 9 + Math.sin(time * 8 + bx) * 2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+}
+
+const sortedUnitsBuf: GameEngine['units'] = [];
+
+function drawRoundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
 function drawPineTree(ctx: CanvasRenderingContext2D, x: number, y: number, dark: string, light: string) {
@@ -303,7 +341,11 @@ export function drawWorld(
   ctx.scale(scale, scale);
   ctx.translate(-camX + shakeX, -camY + shakeY);
 
-  drawBiomeBackground(ctx, engine.biome, engine.elapsed);
+  drawBiomeBackground(ctx, engine.biome, engine.elapsed, camX, camY, visibleW, visibleH);
+  const cullMinX = camX - 96;
+  const cullMaxX = camX + visibleW + 96;
+  const cullMinY = camY - 96;
+  const cullMaxY = camY + visibleH + 96;
 
   // Ground Hazards (toxic puddles, heal rings, red boss meteor telegraphs!)
   for (const h of engine.hazards) {
@@ -343,14 +385,13 @@ export function drawWorld(
   // Interactive Map Props (Chests, Berry Bushes, Magnet Shrines)
   for (const prop of engine.mapProps) {
     if (prop.used) continue;
+    if (prop.x < cullMinX || prop.x > cullMaxX || prop.y < cullMinY || prop.y > cullMaxY) continue;
     ctx.save();
     ctx.translate(prop.x, prop.y);
     const pulse = Math.sin(engine.elapsed * 4 + prop.id) * 2.5;
     if (prop.kind === 'chest') {
-      const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 32);
-      g.addColorStop(0, 'rgba(255, 214, 92, 0.36)');
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 32, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255, 214, 92, 0.22)';
+      ctx.beginPath(); ctx.arc(0, 0, 28, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#7a451c'; ctx.strokeStyle = '#241306'; ctx.lineWidth = 3;
       ctx.fillRect(-16, -10 + pulse * 0.3, 32, 22); ctx.strokeRect(-16, -10 + pulse * 0.3, 32, 22);
       ctx.fillStyle = '#ffd45c';
@@ -375,6 +416,7 @@ export function drawWorld(
 
   // XP Gems & Healing Berries
   for (const g of engine.gems) {
+    if (g.x < cullMinX || g.x > cullMaxX || g.y < cullMinY || g.y > cullMaxY) continue;
     ctx.save();
     ctx.translate(g.x, g.y + Math.sin(engine.elapsed * 6 + g.id) * 3);
     if (g.kind === 'xp') {
@@ -401,8 +443,13 @@ export function drawWorld(
     ctx.restore();
   }
 
-  // Depth-sorted units + Hero Commander!
-  const sortedUnits = [...engine.units].sort((a, b) => a.y - b.y);
+  // Depth-sorted visible units + Hero Commander (reused scratch buffer, zero ctx.filter!)
+  sortedUnitsBuf.length = 0;
+  for (const u of engine.units) {
+    if (u.x < cullMinX || u.x > cullMaxX || u.y < cullMinY || u.y > cullMaxY) continue;
+    sortedUnitsBuf.push(u);
+  }
+  sortedUnitsBuf.sort((a, b) => a.y - b.y);
   let heroDrawn = false;
 
   const drawHero = () => {
@@ -412,14 +459,17 @@ export function drawWorld(
     ctx.save();
     ctx.translate(engine.heroX, engine.heroY);
 
-    // Dynamic warm lantern light pool on the ground!
-    const pool = ctx.createRadialGradient(engine.heroFacing * 18, 8, 6, engine.heroFacing * 18, 8, 128);
-    pool.addColorStop(0, `${skin.glowColor}44`);
-    pool.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = pool;
+    // Lightweight layered warm lantern pool (no per-frame gradient allocation!)
+    ctx.globalAlpha = 0.16;
+    ctx.fillStyle = skin.glowColor;
     ctx.beginPath();
-    ctx.ellipse(engine.heroFacing * 18, 8, 128, 72, 0, 0, Math.PI * 2);
+    ctx.ellipse(engine.heroFacing * 18, 8, 118, 66, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.globalAlpha = 0.14;
+    ctx.beginPath();
+    ctx.ellipse(engine.heroFacing * 18, 8, 68, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
 
     // Pulsing Gold Commander Ground Ring
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -432,13 +482,17 @@ export function drawWorld(
 
     ctx.translate(0, -bounce);
     ctx.scale(engine.heroFacing, 1);
-    if (engine.heroHitFlash > 0.2) ctx.filter = 'brightness(2.2)';
     drawHeroRig(ctx, engine.heroSkinId, engine.elapsed, isMoving, 1.05, engine.heroAttackAnim);
-    ctx.filter = 'none';
+    if (engine.heroHitFlash > 0.2) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 20, 26, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   };
 
-  for (const u of sortedUnits) {
+  for (const u of sortedUnitsBuf) {
     if (!heroDrawn && u.y >= engine.heroY) {
       drawHero();
       heroDrawn = true;
@@ -487,10 +541,13 @@ export function drawWorld(
     ctx.translate(0, -bounce);
     ctx.scale(sx, sy);
 
-    if (u.hitFlash > 0.25) ctx.filter = 'brightness(2.2)';
-    else if (u.team === 'ally' && packSkin.filterCss !== 'none') ctx.filter = packSkin.filterCss;
     drawChibiCreature(ctx, u.defId, u.radius, engine.elapsed + u.uid * 0.17, u.stars, u.state, u.attackAnim, Boolean(u.enraged));
-    ctx.filter = 'none';
+    if (u.hitFlash > 0.25) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
+      ctx.beginPath();
+      ctx.arc(0, 0, u.radius * 0.96, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     if (u.shield > 0) {
       ctx.strokeStyle = 'rgba(145, 210, 255, 0.78)';
@@ -581,6 +638,7 @@ export function drawWorld(
 
   // Projectiles
   for (const p of engine.projectiles) {
+    if (p.x < cullMinX || p.x > cullMaxX || p.y < cullMinY || p.y > cullMaxY) continue;
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(Math.atan2(p.vy, p.vx));
@@ -608,6 +666,7 @@ export function drawWorld(
 
   // Particles
   for (const p of engine.particles) {
+    if (p.x < cullMinX || p.x > cullMaxX || p.y < cullMinY || p.y > cullMaxY) continue;
     const alpha = Math.max(0, p.ttl / p.maxTtl);
     ctx.save();
     ctx.globalAlpha = alpha;
@@ -629,6 +688,7 @@ export function drawWorld(
   // Floating damage numbers
   ctx.textAlign = 'center';
   for (const f of engine.floatTexts) {
+    if (f.x < cullMinX || f.x > cullMaxX || f.y < cullMinY || f.y > cullMaxY) continue;
     ctx.save();
     ctx.globalAlpha = Math.max(0, f.ttl / 0.72);
     ctx.font = f.big ? '900 22px Fredoka, Nunito, sans-serif' : '800 16px Fredoka, Nunito, sans-serif';
@@ -658,8 +718,7 @@ export function drawWorld(
     ctx.fillStyle = 'rgba(12, 16, 28, 0.78)';
     ctx.strokeStyle = 'rgba(255, 212, 92, 0.75)';
     ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(mmX, mmY, mmW, mmH, 8);
+    drawRoundedRectPath(ctx, mmX, mmY, mmW, mmH, 8);
     ctx.fill();
     ctx.stroke();
     // Camera viewport box
@@ -728,7 +787,12 @@ export function drawWorld(
   }
 }
 
+const PORTRAIT_URL_CACHE = new Map<string, string>();
+
 export function renderMonsterPortraitDataUrl(defId: string, size = 96): string {
+  const key = `m_${defId}_${size}`;
+  const hit = PORTRAIT_URL_CACHE.get(key);
+  if (hit) return hit;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -736,10 +800,15 @@ export function renderMonsterPortraitDataUrl(defId: string, size = 96): string {
   if (!ctx) return '';
   ctx.translate(size * 0.5, size * 0.55);
   drawChibiCreature(ctx, defId, size * 0.3, 0.5, 1, 'normal', 0);
-  return canvas.toDataURL();
+  const url = canvas.toDataURL();
+  PORTRAIT_URL_CACHE.set(key, url);
+  return url;
 }
 
 export function renderHeroPortraitDataUrl(skinId = 'lantern_ranger', size = 84): string {
+  const key = `h_${skinId}_${size}`;
+  const hit = PORTRAIT_URL_CACHE.get(key);
+  if (hit) return hit;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -747,5 +816,7 @@ export function renderHeroPortraitDataUrl(skinId = 'lantern_ranger', size = 84):
   if (!ctx) return '';
   ctx.translate(size * 0.48, size * 0.62);
   drawHeroRig(ctx, skinId, 0.35, false, size / 74);
-  return canvas.toDataURL();
+  const url = canvas.toDataURL();
+  PORTRAIT_URL_CACHE.set(key, url);
+  return url;
 }

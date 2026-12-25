@@ -1710,16 +1710,25 @@ export class GameEngine {
     if (u.team === 'enemy') {
       this.kills += 1;
       this.gold += u.isBoss ? 25 : 2;
-      this.gems.push({
-        id: this.nextId(),
-        kind: 'xp',
-        x: u.x,
-        y: u.y,
-        vx: (Math.random() - 0.5) * 90,
-        vy: (Math.random() - 0.5) * 90,
-        value: u.isBoss ? 68 : 10,
-        ttl: 18,
-      });
+      const xpVal = u.isBoss ? 68 : 10;
+      if (this.gems.length >= 75) {
+        const existingXp = this.gems.find((g) => g.kind === 'xp');
+        if (existingXp) {
+          existingXp.value += xpVal;
+          existingXp.ttl = 18;
+        }
+      } else {
+        this.gems.push({
+          id: this.nextId(),
+          kind: 'xp',
+          x: u.x,
+          y: u.y,
+          vx: (Math.random() - 0.5) * 90,
+          vy: (Math.random() - 0.5) * 90,
+          value: xpVal,
+          ttl: 18,
+        });
+      }
       if (Math.random() < 0.08 || u.isBoss) {
         this.gems.push({
           id: this.nextId(),
@@ -1806,10 +1815,13 @@ export class GameEngine {
   }
 
   private burstParticles(x: number, y: number, color: string, count: number, ring = false) {
-    if (ring) {
+    if (ring && this.particles.length < 90) {
       this.particles.push({ x, y, vx: 0, vy: 0, size: 18, color, ttl: 0.36, maxTtl: 0.36, ring: true });
     }
-    for (let i = 0; i < count; i++) {
+    const room = 80 - this.particles.length;
+    if (room <= 0) return;
+    const n = Math.min(count, room);
+    for (let i = 0; i < n; i++) {
       const ang = Math.random() * Math.PI * 2;
       const spd = 40 + Math.random() * 140;
       this.particles.push({
@@ -1826,6 +1838,10 @@ export class GameEngine {
   }
 
   private spawnFloat(x: number, y: number, text: string, color: string, big = false) {
+    if (this.floatTexts.length >= 24) {
+      if (!big) return;
+      this.floatTexts.shift();
+    }
     this.floatTexts.push({ id: this.nextId(), x, y, text, color, ttl: 0.72, big });
   }
 
