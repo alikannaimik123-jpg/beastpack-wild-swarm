@@ -43,7 +43,13 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/android/app/upload-keystore.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 -d > "$GITHUB_WORKSPACE/android/app/upload-keystore.jks"
+            BYTE_SIZE=$(wc -c < "$GITHUB_WORKSPACE/android/app/upload-keystore.jks")
+            echo "Decoded keystore size: $BYTE_SIZE bytes"
+            if [ "$BYTE_SIZE" -lt 100 ]; then
+              echo "ERROR: ANDROID_KEYSTORE_BASE64 decoded to too few bytes — check that you pasted the FULL contents of keystore.b64 (not a filename or password)."
+              exit 1
+            fi
             echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/android/app/upload-keystore.jks" >> "$GITHUB_ENV"
             echo "HAS_SIGNING=true" >> "$GITHUB_ENV"
           else
