@@ -294,17 +294,22 @@ button {
 }
 .commander-avatar {
   position: relative;
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
+  padding: 3px;
   border-radius: 50%;
-  background: radial-gradient(circle, #35587a, #172336);
-  border: 2px solid #ffe599;
+  background: #172336;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
-.commander-avatar img { width: 38px; height: 38px; }
+.commander-avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #35587a, #172336);
+}
 .commander-lvl {
   position: absolute;
   bottom: -4px;
@@ -567,6 +572,75 @@ button {
   cursor: pointer;
 }
 .drawer-detail p { margin: 2px 0 6px; font-size: 0.7rem; color: #cfd8e3; line-height: 1.3; }
+
+.commander-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+.combo-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(24, 14, 10, 0.88);
+  border: 1.5px solid #ff9442;
+  color: #ffe285;
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+
+.pack-pulse {
+  box-shadow: 0 0 14px rgba(255, 224, 102, 0.85), 0 4px 14px rgba(0, 0, 0, 0.52);
+  border-color: #ffe066;
+}
+.pack-tiny-toast {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(16, 20, 32, 0.92);
+  border: 1.8px solid #ffd45c;
+  color: #fff6dc;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.drawer-traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.zoom-stack-top {
+  position: absolute;
+  top: 54px;
+  right: calc(min(126px, max(92px, 14vw)) + 20px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  pointer-events: auto;
+  z-index: 25;
+}
+.zoom-stack-top .zoom-btn {
+  width: 28px;
+  height: 28px;
+  background: rgba(14, 18, 30, 0.88);
+  border: 1.8px solid rgba(255, 212, 92, 0.72);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+}
+.dash-btn.dash-corner {
+  position: absolute;
+  right: calc(18px + var(--sar));
+  bottom: calc(18px + var(--sab));
+  width: 62px;
+  height: 62px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.dash-btn.dash-corner .dash-inner { font-size: 0.72rem; }
 
 .right-action-stack {
   position: absolute;

@@ -86,6 +86,10 @@ export class GameEngine {
   public heroDashInvuln = 0;
   private heroDashVx = 0;
   private heroDashVy = 0;
+  public lastMoveDirX = 1;
+  public lastMoveDirY = 0;
+  public comboCount = 0;
+  private comboTimer = 0;
   public lowEndMode = false;
   public focusedEnemyUid: number | null = null;
   public campBonuses: CampBonuses = computeCampBonuses({});
@@ -134,7 +138,6 @@ export class GameEngine {
   private uidCounter = 1;
   private callbacks: EngineCallbacks;
   private waveClearDelay = 0;
-  private spottedIds = new Set<string>();
   private discoveredIds = new Set<string>();
 
   constructor(mode: GameMode, callbacks: EngineCallbacks = {}, campBonuses?: CampBonuses) {
@@ -392,24 +395,20 @@ export class GameEngine {
         this.evolvesDone += 1;
         this.callbacks.onEvolve?.();
         this.callbacks.onSfx?.('evolve');
-        this.spawnFloat(this.heroX, this.heroY - 40, `★${card.nextStars} ${def.name}!`, '#ffe169', true);
       } else {
         this.callbacks.onSfx?.('gem');
       }
-
-      if ((def.rarity === 'epic' || def.rarity === 'legendary' || card.kind === 'evolve') && !this.spottedIds.has(`${card.defId}_${card.nextStars}`)) {
-        this.spottedIds.add(`${card.defId}_${card.nextStars}`);
-        this.spotlight = {
-          id: this.nextId(),
-          defId: def.id,
-          name: def.name.toUpperCase(),
-          tagline: card.kind === 'evolve' ? `EVOLVED TO ★${card.nextStars}!` : def.tagline,
-          accentColor: def.accentColor,
-          ttl: 3.2,
-          maxTtl: 3.2,
-        };
-      }
-      this.burstParticles(this.heroX, this.heroY, def.accentColor, 16, true);
+      // Subtle Pack-button toast/pulse only (no center-screen popup blocking dodging!)
+      this.spotlight = {
+        id: this.nextId(),
+        defId: def.id,
+        name: def.name,
+        tagline: card.kind === 'evolve' ? `★${card.nextStars}` : '+NEW',
+        accentColor: def.accentColor,
+        ttl: 2.4,
+        maxTtl: 2.4,
+      };
+      this.burstParticles(this.heroX, this.heroY, def.accentColor, 14, true);
     } else {
       // Skip bonus: heal + gold!
       this.gold += 15;
@@ -447,6 +446,10 @@ export class GameEngine {
     this.heroAttackAnim = Math.max(0, this.heroAttackAnim - dt * 5);
     this.screenShake = Math.max(0, this.screenShake - dt * 2.5);
     this.lightningFlash = Math.max(0, this.lightningFlash - dt * 1.4);
+    if (this.comboTimer > 0) {
+      this.comboTimer = Math.max(0, this.comboTimer - dt);
+      if (this.comboTimer <= 0) this.comboCount = 0;
+    }
 
     if (this.waveBannerTimer > 0) {
       this.waveBannerTimer = Math.max(0, this.waveBannerTimer - dt);
@@ -507,6 +510,10 @@ export class GameEngine {
     // Advance wave when queue empty & all enemies defeated
     const remainingEnemies = this.getAliveEnemies().length + this.spawnQueue.length;
     if (remainingEnemies === 0) {
+      // Auto-pull leftover XP gems toward the Hero at wave clear!
+      if (this.waveClearDelay === 0) {
+        this.globalMagnetTimer = Math.max(this.globalMagnetTimer, 2.2);
+      }
       this.waveClearDelay += dt;
       if (this.waveClearDelay >= 1.1) {
         if (!this.isEndless && this.wave >= this.maxWaves) {
@@ -555,6 +562,12 @@ export class GameEngine {
         ix = gx / len;
         iy = gy / len;
       }
+    }
+
+    const moveLen = Math.hypot(ix, iy);
+    if (moveLen > 0.12) {
+      this.lastMoveDirX = ix / moveLen;
+      this.lastMoveDirY = iy / moveLen;
     }
 
     this.heroDashTimer = Math.max(0, this.heroDashTimer - dt);
@@ -719,13 +732,19 @@ export class GameEngine {
     let dx = this.moveInputX;
     let dy = this.moveInputY;
     const len = Math.hypot(dx, dy);
-    if (len < 0.15) {
-      dx = this.heroFacing;
-      dy = 0;
-    } else {
+    if (len >= 0.12) {
       dx /= len;
       dy /= len;
+    } else if (Math.hypot(this.lastMoveDirX, this.lastMoveDirY) > 0.1) {
+      const mlen = Math.hypot(this.lastMoveDirX, this.lastMoveDirY);
+      dx = this.lastMoveDirX / mlen;
+      dy = this.lastMoveDirY / mlen;
+    } else {
+      dx = this.heroFacing;
+      dy = 0;
     }
+    this.lastMoveDirX = dx;
+    this.lastMoveDirY = dy;
     const dashSpeed = 760;
     this.heroDashVx = dx * dashSpeed;
     this.heroDashVy = dy * dashSpeed;
@@ -1750,6 +1769,8 @@ export class GameEngine {
 
     if (u.team === 'enemy') {
       this.kills += 1;
+      this.comboCount += 1;
+      this.comboTimer = 3.2;
       this.gold += u.isBoss ? 25 : 2;
       const xpVal = u.isBoss ? 68 : 10;
       if (this.gems.length >= 75) {
@@ -1941,6 +1962,8 @@ export class GameEngine {
       squad: this.squad.map((s) => ({ ...s })),
       squadCooldowns,
       heroDashReadyPct: Math.max(0, Math.min(1, 1 - this.heroDashTimer / this.heroDashCooldown)),
+      heroRallyReadyPct: Math.max(0, Math.min(1, 1 - Math.max(0, this.heroRallyTimer) / 8.0)),
+      comboCount: this.comboCount,
       pendingDrafts: this.pendingDrafts,
       elapsed: this.elapsed,
     };

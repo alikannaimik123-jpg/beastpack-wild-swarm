@@ -603,25 +603,35 @@ export const App: React.FC = () => {
       {(screen === 'playing' || screen === 'draft' || screen === 'paused') && hud && (
         <div className="hud-layer">
           <div className="hud-top-grid">
-            {/* TOP-LEFT: Unified RPG Commander Frame */}
-            <div className="commander-frame">
-              <div className="commander-avatar">
-                <img src={heroAvatarUrl} alt="Pack Leader" draggable={false} />
-                <span className="commander-lvl">{hud.level}</span>
-              </div>
-              <div className="commander-bars">
-                <div className="hp-bar-wrap">
-                  <div className="hp-bar-fill" style={{ width: `${(hud.heroHp / hud.heroMaxHp) * 100}%` }} />
-                  <span className="bar-txt">❤ {hud.heroHp}/{hud.heroMaxHp}</span>
+            {/* TOP-LEFT: Unified RPG Commander Frame + Rally Pulse Ring + Combo Badge */}
+            <div className="commander-col">
+              <div className="commander-frame">
+                <div
+                  className="commander-avatar"
+                  style={{
+                    background: `conic-gradient(#ffe066 ${Math.round(hud.heroRallyReadyPct * 360)}deg, rgba(20, 26, 40, 0.9) ${Math.round(hud.heroRallyReadyPct * 360)}deg)`,
+                  }}
+                >
+                  <img src={heroAvatarUrl} alt="Pack Leader" draggable={false} />
+                  <span className="commander-lvl">{hud.level}</span>
                 </div>
-                <div className="xp-bar-wrap">
-                  <div className="xp-bar-fill" style={{ width: `${Math.min(100, (hud.xp / hud.xpToNext) * 100)}%` }} />
-                  <span className="bar-txt">XP {hud.xp}/{hud.xpToNext}</span>
+                <div className="commander-bars">
+                  <div className="hp-bar-wrap">
+                    <div className="hp-bar-fill" style={{ width: `${(hud.heroHp / hud.heroMaxHp) * 100}%` }} />
+                    <span className="bar-txt">❤ {hud.heroHp}/{hud.heroMaxHp}</span>
+                  </div>
+                  <div className="xp-bar-wrap">
+                    <div className="xp-bar-fill" style={{ width: `${Math.min(100, (hud.xp / hud.xpToNext) * 100)}%` }} />
+                    <span className="bar-txt">XP {hud.xp}/{hud.xpToNext}</span>
+                  </div>
                 </div>
               </div>
+              {hud.comboCount >= 3 && (
+                <div className="combo-badge">🔥 {hud.comboCount}× COMBO</div>
+              )}
             </div>
 
-            {/* TOP-CENTER: Wave Progress OR Boss HP Bar */}
+            {/* TOP-CENTER: Wave Progress OR Boss HP Bar ONLY (traits moved into Pack & Pause!) */}
             <div className="center-tracker">
               {hud.bossName ? (
                 <div className="boss-bar-wrap">
@@ -642,23 +652,6 @@ export const App: React.FC = () => {
                   <div className="wave-track">
                     <div className="wave-fill" style={{ width: `${waveProgressPct}%` }} />
                   </div>
-                </div>
-              )}
-
-              {hud.activeTraits.length > 0 && (
-                <div className="trait-strip">
-                  {hud.activeTraits.slice(0, 6).map((tr) => {
-                    const info = TRAIT_LIST.find((x) => x.trait === tr.trait)!;
-                    return (
-                      <span
-                        key={tr.trait}
-                        className={`trait-chip tier-${tr.tier}`}
-                        style={{ borderColor: info.color, color: info.color }}
-                      >
-                        {info.name} {tr.count}
-                      </span>
-                    );
-                  })}
                 </div>
               )}
             </div>
@@ -692,24 +685,73 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* BOTTOM ROW: Compact Collapsible Pack Toggle + Action Controls (Dash & Zoom) */}
+          {/* Compact vertical ＋ / － Zoom buttons tucked right beside the top-right Minimap */}
+          <div className="zoom-stack-top" aria-label="Map Zoom">
+            <button
+              type="button"
+              className="zoom-btn"
+              aria-label="Zoom in"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setZoomLevel((save.settings.zoomLevel ?? 1) + 0.15);
+              }}
+            >
+              ＋
+            </button>
+            <button
+              type="button"
+              className="zoom-btn"
+              aria-label="Zoom out"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                setZoomLevel((save.settings.zoomLevel ?? 1) - 0.15);
+              }}
+            >
+              －
+            </button>
+          </div>
+
+          {/* BOTTOM ROW: Compact Collapsible Pack Toggle (with subtle toast) + dedicated Dash */}
           <div className="hud-bottom-row">
             <div className="pack-toggle-wrap">
-              <button
-                type="button"
-                className={`pack-toggle-btn ${showPackDrawer ? 'open' : ''}`}
-                onClick={() => {
-                  setShowPackDrawer((v) => !v);
-                  setInspectedBeastId(null);
-                }}
-              >
-                <span>🐾 Pack</span>
-                <span className="bestiary-count">{hud.squad.length}</span>
-                <span className="pack-caret">{showPackDrawer ? '▾' : '▴'}</span>
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  className={`pack-toggle-btn ${showPackDrawer ? 'open' : ''} ${hud.spotlight ? 'pack-pulse' : ''}`}
+                  onClick={() => {
+                    setShowPackDrawer((v) => !v);
+                    setInspectedBeastId(null);
+                  }}
+                >
+                  <span>🐾 Pack</span>
+                  <span className="bestiary-count">{hud.squad.length}</span>
+                  <span className="pack-caret">{showPackDrawer ? '▾' : '▴'}</span>
+                </button>
+                {hud.spotlight && !showPackDrawer && (
+                  <span className="pack-tiny-toast" style={{ borderColor: hud.spotlight.accentColor }}>
+                    {hud.spotlight.tagline} {hud.spotlight.name}
+                  </span>
+                )}
+              </div>
 
               {showPackDrawer && (
                 <div className="pack-drawer">
+                  {hud.activeTraits.length > 0 && (
+                    <div className="drawer-traits">
+                      {hud.activeTraits.map((tr) => {
+                        const info = TRAIT_LIST.find((x) => x.trait === tr.trait)!;
+                        return (
+                          <span
+                            key={tr.trait}
+                            className={`trait-chip tier-${tr.tier}`}
+                            style={{ borderColor: info.color, color: info.color }}
+                          >
+                            {info.name} {tr.count}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                   <div className="pack-drawer-grid">
                     {hud.squad.map((entry) => {
                       const def = getMonsterDef(entry.defId);
@@ -761,50 +803,23 @@ export const App: React.FC = () => {
               )}
             </div>
 
-            {hud.spotlight && (
-              <div className="spotlight-strip">
-                <MonsterPortrait defId={hud.spotlight.defId} size={76} className="spotlight-thumb" />
-                <div className="spotlight-text">
-                  <strong>{hud.spotlight.name}</strong>
-                  <span>{hud.spotlight.tagline}</span>
-                </div>
-              </div>
-            )}
-
-            {/* Compact Zoom + Dash controls positioned above Minimap Radar */}
-            <div className="right-action-stack">
-              <div className="zoom-pill" aria-label="Map Zoom">
-                <button
-                  type="button"
-                  className="zoom-btn"
-                  aria-label="Zoom out"
-                  onClick={() => setZoomLevel((save.settings.zoomLevel ?? 1) - 0.15)}
-                >
-                  －
-                </button>
-                <span className="zoom-label">{(save.settings.zoomLevel ?? 1).toFixed(1)}×</span>
-                <button
-                  type="button"
-                  className="zoom-btn"
-                  aria-label="Zoom in"
-                  onClick={() => setZoomLevel((save.settings.zoomLevel ?? 1) + 0.15)}
-                >
-                  ＋
-                </button>
-              </div>
-              <button
-                type="button"
-                className={`dash-btn ${hud.heroDashReadyPct >= 1 ? 'ready' : ''}`}
-                disabled={hud.heroDashReadyPct < 1}
-                onClick={handleDash}
-                aria-label="Dash"
-                style={{
-                  background: `conic-gradient(#5cf0ff ${Math.round(hud.heroDashReadyPct * 360)}deg, rgba(16, 20, 32, 0.9) ${Math.round(hud.heroDashReadyPct * 360)}deg)`,
-                }}
-              >
-                <span className="dash-inner">DASH</span>
-              </button>
-            </div>
+            {/* Dedicated bottom-right DASH button — onPointerDown fires instantly during multi-touch joystick drag! */}
+            <button
+              type="button"
+              className={`dash-btn dash-corner ${hud.heroDashReadyPct >= 1 ? 'ready' : ''}`}
+              disabled={hud.heroDashReadyPct < 1}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                handleDash();
+              }}
+              aria-label="Dash"
+              style={{
+                background: `conic-gradient(#5cf0ff ${Math.round(hud.heroDashReadyPct * 360)}deg, rgba(16, 20, 32, 0.9) ${Math.round(hud.heroDashReadyPct * 360)}deg)`,
+              }}
+            >
+              <span className="dash-inner">DASH</span>
+            </button>
           </div>
         </div>
       )}
@@ -833,6 +848,22 @@ export const App: React.FC = () => {
             {hud && hud.squad.length > 0 && (
               <div className="pause-squad">
                 <div className="pause-squad-title">Active Pack ({hud.squad.length})</div>
+                {hud.activeTraits.length > 0 && (
+                  <div className="drawer-traits" style={{ justifyContent: 'center' }}>
+                    {hud.activeTraits.map((tr) => {
+                      const info = TRAIT_LIST.find((x) => x.trait === tr.trait)!;
+                      return (
+                        <span
+                          key={tr.trait}
+                          className={`trait-chip tier-${tr.tier}`}
+                          style={{ borderColor: info.color, color: info.color }}
+                        >
+                          {info.name} {tr.count}{tr.tier === 2 ? ' (MAX)' : tr.tier === 1 ? ' ★' : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
                 <div className="pause-squad-grid">
                   {hud.squad.map((s) => {
                     const def = getMonsterDef(s.defId);

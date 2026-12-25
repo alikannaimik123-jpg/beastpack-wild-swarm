@@ -1,7 +1,7 @@
 {
   "name": "beastpack-wild-swarm",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "module",
   "description": "Landscape 2D squad-draft monster swarm auto-battler for Google Play",
   "scripts": {

@@ -189,3 +189,22 @@ test('hero dash grants brief invulnerability and zoom camera stays clamped', () 
   assert.ok(close.scale > wide.scale, 'Zooming in should increase camera scale');
   assert.ok(wide.visibleW <= 2200 + 1 && wide.visibleH <= 1320 + 1, 'Wide zoom must stay within world bounds');
 });
+
+test('360-degree dash follows last movement vector and wave clear pulls gems', () => {
+  const engine = new GameEngine('survival');
+  engine.moveInputX = 0;
+  engine.moveInputY = -1; // Running UP
+  engine.step(0.05);
+  const yBefore = engine.heroY;
+  assert.equal(engine.triggerDash(), true);
+  engine.step(0.05);
+  assert.ok(engine.heroY < yBefore - 25, 'Dash should burst upward in the exact 360° running direction');
+
+  // Clear all enemies & spawn queue to verify wave-clear magnet triggers and combo increments
+  engine.spawnQueue = [];
+  const foe = engine.spawnUnit('enemy', 'bone_skirmisher', 1, engine.heroX + 100, engine.heroY);
+  foe.hp = 0;
+  engine.step(0.05);
+  assert.ok(engine.globalMagnetTimer > 1.5, 'Wave clear should activate gem magnet pull');
+  assert.ok(engine.comboCount >= 1, 'Defeating enemies should advance combo counter');
+});

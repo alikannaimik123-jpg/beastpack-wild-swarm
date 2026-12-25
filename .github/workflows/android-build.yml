@@ -6,11 +6,11 @@ on:
       version_code:
         description: 'Android versionCode (increment for every Play Store upload)'
         required: false
-        default: '3'
+        default: '4'
       version_name:
         description: 'Android versionName'
         required: false
-        default: '1.0.2'
+        default: '1.0.3'
   push:
     branches: [main]
 
@@ -18,8 +18,8 @@ jobs:
   android:
     runs-on: ubuntu-latest
     env:
-      ANDROID_VERSION_CODE: ${{ github.event.inputs.version_code || '3' }}
-      ANDROID_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.2' }}
+      ANDROID_VERSION_CODE: ${{ github.event.inputs.version_code || '4' }}
+      ANDROID_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.3' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -361,7 +361,9 @@ function drawEdgePointer(
   const ty = dy > 0.001 ? (canvasH - padBot - cy) / dy : dy < -0.001 ? (padTop - cy) / dy : 1e9;
   const t = Math.min(tx, ty);
   const px = Math.max(padX, Math.min(canvasW - padX, cx + dx * t));
-  const py = Math.max(padTop, Math.min(canvasH - padBot, cy + dy * t));
+  let py = Math.max(padTop, Math.min(canvasH - padBot, cy + dy * t));
+  // Avoid overlapping the top-right Minimap Radar box
+  if (px > canvasW - 195 && py < 160) py = 160;
 
   ctx.save();
   ctx.translate(px, py);
@@ -819,12 +821,12 @@ export function drawWorld(
     }
   }
 
-  // Live Open-Map Minimap Radar (bottom-right) so players see every enemy across the map!
+  // Live Open-Map Minimap Radar (TOP-RIGHT under utility buttons — never blocked by thumbs!)
   if (showMinimap) {
-    const mmW = Math.min(132, Math.max(96, canvasWidth * 0.16));
+    const mmW = Math.min(126, Math.max(92, canvasWidth * 0.14));
     const mmH = mmW * (WORLD_HEIGHT / WORLD_WIDTH);
     const mmX = canvasWidth - mmW - 14;
-    const mmY = canvasHeight - mmH - 14;
+    const mmY = 54;
     ctx.save();
     ctx.fillStyle = 'rgba(12, 16, 28, 0.78)';
     ctx.strokeStyle = 'rgba(255, 212, 92, 0.75)';

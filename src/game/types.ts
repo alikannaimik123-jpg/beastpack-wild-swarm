@@ -273,6 +273,8 @@ export interface HudSnapshot {
   squad: SquadEntry[];
   squadCooldowns: Record<string, number>;
   heroDashReadyPct: number;
+  heroRallyReadyPct: number;
+  comboCount: number;
   pendingDrafts: number;
   elapsed: number;
 }
