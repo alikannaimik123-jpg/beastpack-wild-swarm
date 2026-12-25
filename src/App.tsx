@@ -20,11 +20,11 @@ export const App: React.FC = () => {
   const [hud, setHud] = useState<HudSnapshot | null>(null);
   const [draftCards, setDraftCards] = useState<DraftCard[]>([]);
   const [draftLevel, setDraftLevel] = useState(2);
-  const [speedMult, setSpeedMult] = useState<1 | 2>(1);
   const [showBestiary, setShowBestiary] = useState(false);
   const [showWardrobe, setShowWardrobe] = useState(false);
   const [showCamp, setShowCamp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showPackDrawer, setShowPackDrawer] = useState(false);
   const [shareToast, setShareToast] = useState<string | null>(null);
   const [hasNewBestiary, setHasNewBestiary] = useState(false);
   const [inspectedBeastId, setInspectedBeastId] = useState<string | null>(null);
@@ -36,9 +36,15 @@ export const App: React.FC = () => {
   const engineRef = useRef<GameEngine | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const joyRef = useRef({ active: false, moved: false, pointerId: -1, ox: 0, oy: 0, cx: 0, cy: 0 });
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchDistRef = useRef<number | null>(null);
   const hudTimerRef = useRef(0);
   const screenRef = useRef<ScreenMode>(screen);
   screenRef.current = screen;
+  const zoomRef = useRef<number>(save.settings.zoomLevel ?? 1);
+  zoomRef.current = save.settings.zoomLevel ?? 1;
+  const lowEndRef = useRef<boolean>(save.settings.lowEndMode ?? false);
+  lowEndRef.current = save.settings.lowEndMode ?? false;
 
   sfx.enabled = save.settings.soundEnabled;
   sfx.musicEnabled = save.settings.musicEnabled;
@@ -164,13 +170,13 @@ export const App: React.FC = () => {
         eng.heroSkinId = save.equippedSkinId;
         eng.packSkinId = save.equippedPackSkinId;
         eng.autoRally = save.settings.autoRally;
-        eng.speedMult = speedMult;
+        eng.lowEndMode = save.settings.lowEndMode;
       }
       engineRef.current = eng;
       setHud(eng.getSnapshot());
       return eng;
     },
-    [save.campRanks, save.equippedPackSkinId, save.equippedSkinId, save.settings.autoRally, save.settings.hapticsEnabled, speedMult],
+    [save.campRanks, save.equippedPackSkinId, save.equippedSkinId, save.settings.autoRally, save.settings.hapticsEnabled, save.settings.lowEndMode],
   );
 
   useEffect(() => {
@@ -203,10 +209,11 @@ export const App: React.FC = () => {
           eng.moveInputY = len > 0 ? ky / len : 0;
         }
 
+        eng.lowEndMode = lowEndRef.current;
         eng.step(dt);
 
         const isMobile = Capacitor.isNativePlatform() || /Android|iPhone|iPad/i.test(navigator.userAgent);
-        const dpr = Math.min(isMobile ? 1.25 : 1.75, window.devicePixelRatio || 1);
+        const dpr = lowEndRef.current ? 1 : Math.min(isMobile ? 1.25 : 1.75, window.devicePixelRatio || 1);
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
         if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
@@ -216,7 +223,7 @@ export const App: React.FC = () => {
         const ctx = canvas.getContext('2d', { alpha: false });
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-          drawWorld(ctx, eng, w, h, joyRef.current, screenRef.current !== 'title');
+          drawWorld(ctx, eng, w, h, joyRef.current, screenRef.current !== 'title', zoomRef.current);
         }
 
         hudTimerRef.current += dt;
@@ -237,7 +244,11 @@ export const App: React.FC = () => {
       keysRef.current.add(e.code);
       if (e.code === 'Escape') {
         if (inspectedBeastId) setInspectedBeastId(null);
+        else if (showPackDrawer) setShowPackDrawer(false);
         else if (screen === 'playing' || screen === 'paused') togglePause();
+      } else if ((e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') && screen === 'playing') {
+        e.preventDefault();
+        if (engineRef.current?.triggerDash()) vibrate('light', save.settings.hapticsEnabled);
       }
     };
     const up = (e: KeyboardEvent) => keysRef.current.delete(e.code);
@@ -254,6 +265,7 @@ export const App: React.FC = () => {
     setMode(chosenMode);
     setDraftCards([]);
     setInspectedBeastId(null);
+    setShowPackDrawer(false);
     setScreen('playing');
     setShowBestiary(false);
     setShowSettings(false);
@@ -296,16 +308,23 @@ export const App: React.FC = () => {
     if (engineRef.current) engineRef.current.autoRally = next;
   };
 
-  const handleToggleSpeed = () => {
-    const next: 1 | 2 = speedMult === 1 ? 2 : 1;
-    setSpeedMult(next);
-    if (engineRef.current) engineRef.current.speedMult = next;
+  const setZoomLevel = (next: number) => {
+    const clamped = Math.round(Math.max(0.7, Math.min(1.45, next)) * 100) / 100;
+    zoomRef.current = clamped;
+    setSave((prev) => ({ ...prev, settings: { ...prev.settings, zoomLevel: clamped } }));
+  };
+
+  const handleDash = () => {
+    if (engineRef.current?.triggerDash()) vibrate('light', save.settings.hapticsEnabled);
   };
 
   const handleUpdateSettings = (patch: Partial<GameSettings>) => {
     setSave((prev) => ({ ...prev, settings: { ...prev.settings, ...patch } }));
     if (patch.autoRally !== undefined && engineRef.current) {
       engineRef.current.autoRally = patch.autoRally;
+    }
+    if (patch.lowEndMode !== undefined && engineRef.current) {
+      engineRef.current.lowEndMode = patch.lowEndMode;
     }
     if (patch.musicEnabled !== undefined) {
       sfx.setMusicEnabled(patch.musicEnabled);
@@ -417,12 +436,34 @@ export const App: React.FC = () => {
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (screen !== 'playing') return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      pinchDistRef.current = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      joyRef.current.active = false;
+      joyRef.current.moved = true;
+      return;
+    }
     setInspectedBeastId(null);
+    setShowPackDrawer(false);
     sfx.unlock();
     joyRef.current = { active: false, moved: false, pointerId: e.pointerId, ox: e.clientX, oy: e.clientY, cx: e.clientX, cy: e.clientY };
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (pointersRef.current.has(e.pointerId)) {
+      pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (pointersRef.current.size === 2 && pinchDistRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (dist > 10 && pinchDistRef.current > 10) {
+        const delta = (dist - pinchDistRef.current) / 220;
+        pinchDistRef.current = dist;
+        setZoomLevel(zoomRef.current + delta);
+      }
+      return;
+    }
     if (e.pointerId !== joyRef.current.pointerId) return;
     const dx = e.clientX - joyRef.current.ox;
     const dy = e.clientY - joyRef.current.oy;
@@ -445,6 +486,8 @@ export const App: React.FC = () => {
   };
 
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchDistRef.current = null;
     if (e.pointerId !== joyRef.current.pointerId) return;
     const wasTap = !joyRef.current.moved;
     joyRef.current.active = false;
@@ -460,12 +503,18 @@ export const App: React.FC = () => {
           rect.height,
           engineRef.current.heroX,
           engineRef.current.heroY,
+          zoomRef.current,
         );
         const worldX = camX + (e.clientX - rect.left) / scale;
         const worldY = camY + (e.clientY - rect.top) / scale;
         engineRef.current.tryFocusEnemyAt(worldX, worldY);
       }
     }
+  };
+
+  const onWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    if (screen !== 'playing') return;
+    setZoomLevel(zoomRef.current + (e.deltaY < 0 ? 0.1 : -0.1));
   };
 
   const inspectedEntry = hud?.squad.find((s) => s.defId === inspectedBeastId) ?? null;
@@ -482,6 +531,7 @@ export const App: React.FC = () => {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onWheel={onWheel}
       />
 
       {/* ==================== TITLE SCREEN ==================== */}
@@ -622,9 +672,6 @@ export const App: React.FC = () => {
               <button className={`hud-btn ${save.settings.autoRally ? 'active' : ''}`} onClick={handleToggleAuto}>
                 Auto
               </button>
-              <button className={`hud-btn ${speedMult === 2 ? 'active' : ''}`} onClick={handleToggleSpeed}>
-                {speedMult}×
-              </button>
               <button className="hud-btn" onClick={togglePause} aria-label="Pause">
                 ⏸
               </button>
@@ -645,54 +692,73 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* BOTTOM ROW: Active Pack Portrait Dock + Spotlight Banner */}
+          {/* BOTTOM ROW: Compact Collapsible Pack Toggle + Action Controls (Dash & Zoom) */}
           <div className="hud-bottom-row">
-            <div className="pack-dock">
-              {hud.squad.map((entry) => {
-                const def = getMonsterDef(entry.defId);
-                const readyPct = hud.squadCooldowns[entry.defId] ?? 0;
-                const deg = Math.round(readyPct * 360);
-                const spawnCount = (def.squadCount ?? 1) + (entry.stars === 3 ? 1 : 0);
-                const isOpen = inspectedBeastId === entry.defId;
-                return (
-                  <button
-                    key={entry.defId}
-                    type="button"
-                    className={`dock-badge rarity-${def.rarity} ${isOpen ? 'open' : ''}`}
-                    style={{
-                      background: `conic-gradient(${def.accentColor} ${deg}deg, rgba(16, 20, 32, 0.92) ${deg}deg)`,
-                    }}
-                    onClick={() => setInspectedBeastId(isOpen ? null : entry.defId)}
-                    title={def.name}
-                  >
-                    <div className="dock-inner">
-                      <MonsterPortrait defId={def.id} size={64} className="dock-img" alt={def.name} />
-                    </div>
-                    <span className="dock-stars">{'★'.repeat(entry.stars)}</span>
-                    {spawnCount > 1 && <span className="dock-count">×{spawnCount}</span>}
-                  </button>
-                );
-              })}
+            <div className="pack-toggle-wrap">
+              <button
+                type="button"
+                className={`pack-toggle-btn ${showPackDrawer ? 'open' : ''}`}
+                onClick={() => {
+                  setShowPackDrawer((v) => !v);
+                  setInspectedBeastId(null);
+                }}
+              >
+                <span>🐾 Pack</span>
+                <span className="bestiary-count">{hud.squad.length}</span>
+                <span className="pack-caret">{showPackDrawer ? '▾' : '▴'}</span>
+              </button>
 
-              {inspectedEntry && (() => {
-                const def = getMonsterDef(inspectedEntry.defId);
-                const ev = getEvolvedStats(def.id, inspectedEntry.stars);
-                return (
-                  <div className="dock-popover" onClick={() => setInspectedBeastId(null)}>
-                    <div className="dock-pop-head">
-                      <strong>{def.name}</strong>
-                      <span className="dock-pop-stars">{'★'.repeat(inspectedEntry.stars)}</span>
-                    </div>
-                    <div className="dock-pop-skill">{def.skillName}</div>
-                    <p>{def.skillDetail}</p>
-                    <div className="dock-pop-stats">
-                      <span>❤ {ev.hp}</span>
-                      <span>⚔ {ev.damage}</span>
-                      <span>⏱ {ev.cooldown}s</span>
-                    </div>
+              {showPackDrawer && (
+                <div className="pack-drawer">
+                  <div className="pack-drawer-grid">
+                    {hud.squad.map((entry) => {
+                      const def = getMonsterDef(entry.defId);
+                      const readyPct = hud.squadCooldowns[entry.defId] ?? 0;
+                      const deg = Math.round(readyPct * 360);
+                      const spawnCount = (def.squadCount ?? 1) + (entry.stars === 3 ? 1 : 0);
+                      const isOpen = inspectedBeastId === entry.defId;
+                      return (
+                        <button
+                          key={entry.defId}
+                          type="button"
+                          className={`dock-badge rarity-${def.rarity} ${isOpen ? 'open' : ''}`}
+                          style={{
+                            background: `conic-gradient(${def.accentColor} ${deg}deg, rgba(16, 20, 32, 0.92) ${deg}deg)`,
+                          }}
+                          onClick={() => setInspectedBeastId(isOpen ? null : entry.defId)}
+                          title={def.name}
+                        >
+                          <div className="dock-inner">
+                            <MonsterPortrait defId={def.id} size={56} className="dock-img" alt={def.name} />
+                          </div>
+                          <span className="dock-stars">{'★'.repeat(entry.stars)}</span>
+                          {spawnCount > 1 && <span className="dock-count">×{spawnCount}</span>}
+                        </button>
+                      );
+                    })}
                   </div>
-                );
-              })()}
+
+                  {inspectedEntry && (() => {
+                    const def = getMonsterDef(inspectedEntry.defId);
+                    const ev = getEvolvedStats(def.id, inspectedEntry.stars);
+                    return (
+                      <div className="drawer-detail" onClick={() => setInspectedBeastId(null)}>
+                        <div className="dock-pop-head">
+                          <strong>{def.name}</strong>
+                          <span className="dock-pop-stars">{'★'.repeat(inspectedEntry.stars)}</span>
+                        </div>
+                        <div className="dock-pop-skill">{def.skillName}</div>
+                        <p>{def.skillDetail}</p>
+                        <div className="dock-pop-stats">
+                          <span>❤ {ev.hp}</span>
+                          <span>⚔ {ev.damage}</span>
+                          <span>⏱ {ev.cooldown}s</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
             </div>
 
             {hud.spotlight && (
@@ -704,6 +770,41 @@ export const App: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* Compact Zoom + Dash controls positioned above Minimap Radar */}
+            <div className="right-action-stack">
+              <div className="zoom-pill" aria-label="Map Zoom">
+                <button
+                  type="button"
+                  className="zoom-btn"
+                  aria-label="Zoom out"
+                  onClick={() => setZoomLevel((save.settings.zoomLevel ?? 1) - 0.15)}
+                >
+                  －
+                </button>
+                <span className="zoom-label">{(save.settings.zoomLevel ?? 1).toFixed(1)}×</span>
+                <button
+                  type="button"
+                  className="zoom-btn"
+                  aria-label="Zoom in"
+                  onClick={() => setZoomLevel((save.settings.zoomLevel ?? 1) + 0.15)}
+                >
+                  ＋
+                </button>
+              </div>
+              <button
+                type="button"
+                className={`dash-btn ${hud.heroDashReadyPct >= 1 ? 'ready' : ''}`}
+                disabled={hud.heroDashReadyPct < 1}
+                onClick={handleDash}
+                aria-label="Dash"
+                style={{
+                  background: `conic-gradient(#5cf0ff ${Math.round(hud.heroDashReadyPct * 360)}deg, rgba(16, 20, 32, 0.9) ${Math.round(hud.heroDashReadyPct * 360)}deg)`,
+                }}
+              >
+                <span className="dash-inner">DASH</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -726,9 +827,28 @@ export const App: React.FC = () => {
       {/* ==================== PAUSE MODAL ==================== */}
       {screen === 'paused' && (
         <div className="modal-backdrop">
-          <div className="result-modal">
+          <div className="result-modal pause-modal">
             <h2>Paused</h2>
             <p>{mode === 'tower' ? `Tower Floor ${hud?.wave ?? 1}` : `Survival Wave ${hud?.wave ?? 1}`}</p>
+            {hud && hud.squad.length > 0 && (
+              <div className="pause-squad">
+                <div className="pause-squad-title">Active Pack ({hud.squad.length})</div>
+                <div className="pause-squad-grid">
+                  {hud.squad.map((s) => {
+                    const def = getMonsterDef(s.defId);
+                    return (
+                      <div key={s.defId} className="pause-beast-chip">
+                        <MonsterPortrait defId={def.id} size={44} className="pause-beast-img" alt={def.name} />
+                        <div>
+                          <strong>{def.name}</strong>
+                          <span>{'★'.repeat(s.stars)}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
             <div className="btn-row">
               <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
                 Settings

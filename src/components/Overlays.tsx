@@ -501,8 +501,12 @@ export const SettingsModal: React.FC<{
             <span>Reduce Motion</span>
             <input type="checkbox" checked={settings.reduceMotion} onChange={(e) => onUpdate({ reduceMotion: e.target.checked })} />
           </label>
+          <label className="setting-row">
+            <span>Low-End Smooth Mode</span>
+            <input type="checkbox" checked={settings.lowEndMode} onChange={(e) => onUpdate({ lowEndMode: e.target.checked })} />
+          </label>
         </div>
-        <p className="controls-hint">Controls: WASD / Arrows or touch-drag anywhere on the arena. Toggle Auto-Rally to let your Pack Leader steer automatically!</p>
+        <p className="controls-hint">Controls: WASD / Arrows or touch-drag to move • Space / Shift or Dash button to dodge • Tap an enemy to Focus Mark • Pinch or －/＋ to zoom!</p>
         {confirm ? (
           <div className="btn-row">
             <button className="btn btn-secondary" onClick={() => setConfirm(false)}>Cancel</button>

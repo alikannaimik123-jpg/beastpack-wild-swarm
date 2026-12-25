@@ -199,6 +199,7 @@ function drawBiomeBackground(
   camY: number,
   visibleW: number,
   visibleH: number,
+  lowEndMode = false,
 ) {
   const cached = getBiomeCanvas(biome);
   if (cached) {
@@ -210,6 +211,7 @@ function drawBiomeBackground(
   } else {
     paintStaticBiome(ctx, biome);
   }
+  if (lowEndMode) return;
 
   // Lightweight live ambient overlays (no gradients, minimal draw calls)
   if (biome === 'meadow') {
@@ -307,14 +309,85 @@ export function computeCameraTransform(
   canvasHeight: number,
   heroX: number,
   heroY: number,
+  zoom = 1,
 ) {
-  const viewW = Math.min(WORLD_WIDTH, Math.max(920, canvasWidth * 1.05));
-  const scale = Math.max(canvasWidth / viewW, canvasHeight / WORLD_HEIGHT);
+  const clampedZoom = Math.max(0.7, Math.min(1.45, zoom));
+  const baseViewW = Math.min(WORLD_WIDTH, Math.max(920, canvasWidth * 1.05));
+  const baseScale = Math.max(canvasWidth / baseViewW, canvasHeight / WORLD_HEIGHT);
+  // Keep zoomed-out scale >= world-fit so empty margin never shows outside the map
+  const minScale = Math.max(canvasWidth / WORLD_WIDTH, canvasHeight / WORLD_HEIGHT);
+  const scale = Math.max(minScale, baseScale * clampedZoom);
   const visibleW = canvasWidth / scale;
   const visibleH = canvasHeight / scale;
   const camX = Math.max(0, Math.min(WORLD_WIDTH - visibleW, heroX - visibleW * 0.5));
   const camY = Math.max(0, Math.min(WORLD_HEIGHT - visibleH, heroY - visibleH * 0.5));
   return { scale, visibleW, visibleH, camX, camY };
+}
+
+function drawEdgePointer(
+  ctx: CanvasRenderingContext2D,
+  targetX: number,
+  targetY: number,
+  camX: number,
+  camY: number,
+  visibleW: number,
+  visibleH: number,
+  scale: number,
+  canvasW: number,
+  canvasH: number,
+  color: string,
+  badgeText: string,
+) {
+  // Skip if target is already comfortably inside the viewport
+  if (
+    targetX >= camX + 36 &&
+    targetX <= camX + visibleW - 36 &&
+    targetY >= camY + 36 &&
+    targetY <= camY + visibleH - 36
+  ) {
+    return;
+  }
+  const cx = canvasW * 0.5;
+  const cy = canvasH * 0.5;
+  const sx = (targetX - camX) * scale;
+  const sy = (targetY - camY) * scale;
+  const ang = Math.atan2(sy - cy, sx - cx);
+  const padX = 28;
+  const padTop = 78;
+  const padBot = 92;
+  const dx = Math.cos(ang);
+  const dy = Math.sin(ang);
+  const tx = dx > 0.001 ? (canvasW - padX - cx) / dx : dx < -0.001 ? (padX - cx) / dx : 1e9;
+  const ty = dy > 0.001 ? (canvasH - padBot - cy) / dy : dy < -0.001 ? (padTop - cy) / dy : 1e9;
+  const t = Math.min(tx, ty);
+  const px = Math.max(padX, Math.min(canvasW - padX, cx + dx * t));
+  const py = Math.max(padTop, Math.min(canvasH - padBot, cy + dy * t));
+
+  ctx.save();
+  ctx.translate(px, py);
+  ctx.save();
+  ctx.rotate(ang);
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#140f0c';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(14, 0);
+  ctx.lineTo(-8, -9);
+  ctx.lineTo(-4, 0);
+  ctx.lineTo(-8, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+  ctx.font = '800 10px Fredoka, Nunito, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#140f0c';
+  ctx.lineWidth = 3;
+  ctx.strokeText(badgeText, 0, -16);
+  ctx.fillStyle = color;
+  ctx.fillText(badgeText, 0, -16);
+  ctx.restore();
 }
 
 export function drawWorld(
@@ -324,6 +397,7 @@ export function drawWorld(
   canvasHeight: number,
   joystick?: { active: boolean; ox: number; oy: number; cx: number; cy: number },
   showMinimap = true,
+  zoom = 1,
 ) {
   const packSkin = getPackSkin(engine.packSkinId);
   ctx.save();
@@ -333,6 +407,7 @@ export function drawWorld(
     canvasHeight,
     engine.heroX,
     engine.heroY,
+    zoom,
   );
 
   const shakeX = engine.screenShake > 0 ? (Math.random() - 0.5) * 14 * engine.screenShake : 0;
@@ -341,7 +416,7 @@ export function drawWorld(
   ctx.scale(scale, scale);
   ctx.translate(-camX + shakeX, -camY + shakeY);
 
-  drawBiomeBackground(ctx, engine.biome, engine.elapsed, camX, camY, visibleW, visibleH);
+  drawBiomeBackground(ctx, engine.biome, engine.elapsed, camX, camY, visibleW, visibleH, engine.lowEndMode);
   const cullMinX = camX - 96;
   const cullMaxX = camX + visibleW + 96;
   const cullMinY = camY - 96;
@@ -483,6 +558,13 @@ export function drawWorld(
     ctx.translate(0, -bounce);
     ctx.scale(engine.heroFacing, 1);
     drawHeroRig(ctx, engine.heroSkinId, engine.elapsed, isMoving, 1.05, engine.heroAttackAnim);
+    if (engine.heroDashInvuln > 0) {
+      ctx.strokeStyle = 'rgba(120, 247, 255, 0.88)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, -4, 29, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (engine.heroHitFlash > 0.2) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.52)';
       ctx.beginPath();
@@ -707,6 +789,35 @@ export function drawWorld(
   }
 
   ctx.restore();
+
+  // Off-screen Edge Arrow Pointers (Boss, nearest Chest, Berry Bush when injured)
+  if (showMinimap) {
+    const boss = engine.units.find((u) => u.team === 'enemy' && u.isBoss && u.hp > 0);
+    if (boss) {
+      drawEdgePointer(ctx, boss.x, boss.y, camX, camY, visibleW, visibleH, scale, canvasWidth, canvasHeight, '#ff6b5e', 'BOSS');
+    }
+    let nearestChestDist = Infinity;
+    let nearestChest: { x: number; y: number } | null = null;
+    let nearestBushDist = Infinity;
+    let nearestBush: { x: number; y: number } | null = null;
+    for (const prop of engine.mapProps) {
+      if (prop.used) continue;
+      const d = Math.hypot(prop.x - engine.heroX, prop.y - engine.heroY);
+      if (prop.kind === 'chest' && d < nearestChestDist) {
+        nearestChestDist = d;
+        nearestChest = prop;
+      } else if (prop.kind === 'berry_bush' && d < nearestBushDist) {
+        nearestBushDist = d;
+        nearestBush = prop;
+      }
+    }
+    if (nearestChest) {
+      drawEdgePointer(ctx, nearestChest.x, nearestChest.y, camX, camY, visibleW, visibleH, scale, canvasWidth, canvasHeight, '#ffd45c', 'CHEST');
+    }
+    if (nearestBush && engine.heroHp < engine.heroMaxHp * 0.75) {
+      drawEdgePointer(ctx, nearestBush.x, nearestBush.y, camX, camY, visibleW, visibleH, scale, canvasWidth, canvasHeight, '#5ff0a8', 'HEAL');
+    }
+  }
 
   // Live Open-Map Minimap Radar (bottom-right) so players see every enemy across the map!
   if (showMinimap) {

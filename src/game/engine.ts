@@ -80,6 +80,13 @@ export class GameEngine {
   public heroRallyTimer = 6.5;
   public heroAttackTimer = 0.7;
   public heroAttackAnim = 0;
+  public heroDashCooldown = 4.0;
+  public heroDashTimer = 0;
+  public heroDashActiveTimer = 0;
+  public heroDashInvuln = 0;
+  private heroDashVx = 0;
+  private heroDashVy = 0;
+  public lowEndMode = false;
   public focusedEnemyUid: number | null = null;
   public campBonuses: CampBonuses = computeCampBonuses({});
   public mapProps: MapProp[] = [];
@@ -550,18 +557,26 @@ export class GameEngine {
       }
     }
 
-    const heroSpd = 210 * this.campBonuses.speedMult;
-    this.heroX += ix * heroSpd * dt;
-    this.heroY += iy * heroSpd * dt;
+    this.heroDashTimer = Math.max(0, this.heroDashTimer - dt);
+    this.heroDashInvuln = Math.max(0, this.heroDashInvuln - dt);
+    if (this.heroDashActiveTimer > 0) {
+      this.heroDashActiveTimer = Math.max(0, this.heroDashActiveTimer - dt);
+      this.heroX += this.heroDashVx * dt;
+      this.heroY += this.heroDashVy * dt;
+    } else {
+      const heroSpd = 210 * this.campBonuses.speedMult;
+      this.heroX += ix * heroSpd * dt;
+      this.heroY += iy * heroSpd * dt;
+    }
     this.heroX = Math.max(85, Math.min(WORLD_WIDTH - 85, this.heroX));
     this.heroY = Math.max(105, Math.min(WORLD_HEIGHT - 80, this.heroY));
     this.globalMagnetTimer = Math.max(0, this.globalMagnetTimer - dt);
 
     // Smooth facing with deadzone & turn cooldown so the Hero never spins/jitters
-    const isMoving = Math.hypot(ix, iy) > 0.1;
+    const isMoving = Math.hypot(ix, iy) > 0.1 || this.heroDashActiveTimer > 0;
 
     // Skin walking particle trail (pink petals, golden motes, frost sparks, void dust!)
-    if (isMoving) {
+    if (isMoving && !this.lowEndMode && this.particles.length < 75) {
       this.trailTimer -= dt;
       if (this.trailTimer <= 0) {
         this.trailTimer = 0.09;
@@ -697,6 +712,32 @@ export class GameEngine {
       this.spawnFloat(this.heroX, this.heroY - 40, 'RALLY!', '#ffe87a', true);
       this.callbacks.onSfx?.('heal');
     }
+  }
+
+  public triggerDash(): boolean {
+    if (this.finished || this.paused || this.heroDashTimer > 0) return false;
+    let dx = this.moveInputX;
+    let dy = this.moveInputY;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.15) {
+      dx = this.heroFacing;
+      dy = 0;
+    } else {
+      dx /= len;
+      dy /= len;
+    }
+    const dashSpeed = 760;
+    this.heroDashVx = dx * dashSpeed;
+    this.heroDashVy = dy * dashSpeed;
+    this.heroDashActiveTimer = 0.19;
+    this.heroDashInvuln = 0.42;
+    this.heroDashTimer = this.heroDashCooldown;
+    if (Math.abs(dx) > 0.15) this.heroFacing = dx > 0 ? 1 : -1;
+    const skin = getHeroSkin(this.heroSkinId);
+    this.burstParticles(this.heroX, this.heroY + 8, skin.glowColor, 10, true);
+    this.spawnFloat(this.heroX, this.heroY - 34, 'DASH!', skin.glowColor, false);
+    this.callbacks.onSfx?.('arrow');
+    return true;
   }
 
   public getFocusedEnemy(): SimUnit | null {
@@ -1806,6 +1847,12 @@ export class GameEngine {
   }
 
   private damageHero(rawDmg: number) {
+    if (this.heroDashInvuln > 0) {
+      if (this.floatTexts.length < 24) {
+        this.spawnFloat(this.heroX, this.heroY - 30, 'DODGE', '#78f7ff', false);
+      }
+      return;
+    }
     const dmg = Math.max(1, Math.round(rawDmg));
     this.heroHp = Math.max(0, this.heroHp - dmg);
     this.heroHitFlash = 1;
@@ -1815,10 +1862,11 @@ export class GameEngine {
   }
 
   private burstParticles(x: number, y: number, color: string, count: number, ring = false) {
-    if (ring && this.particles.length < 90) {
+    const cap = this.lowEndMode ? 36 : 80;
+    if (ring && this.particles.length < cap + 8) {
       this.particles.push({ x, y, vx: 0, vy: 0, size: 18, color, ttl: 0.36, maxTtl: 0.36, ring: true });
     }
-    const room = 80 - this.particles.length;
+    const room = cap - this.particles.length;
     if (room <= 0) return;
     const n = Math.min(count, room);
     for (let i = 0; i < n; i++) {
@@ -1892,6 +1940,7 @@ export class GameEngine {
       waveBanner: this.waveBanner,
       squad: this.squad.map((s) => ({ ...s })),
       squadCooldowns,
+      heroDashReadyPct: Math.max(0, Math.min(1, 1 - this.heroDashTimer / this.heroDashCooldown)),
       pendingDrafts: this.pendingDrafts,
       elapsed: this.elapsed,
     };

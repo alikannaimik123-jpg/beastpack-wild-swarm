@@ -25,6 +25,8 @@ export function createDefaultSave(): MetaSave {
       hapticsEnabled: true,
       autoRally: false,
       reduceMotion: false,
+      lowEndMode: false,
+      zoomLevel: 1,
     },
   };
 }
@@ -60,6 +62,10 @@ export function loadSave(): MetaSave {
       settings: {
         ...defaults.settings,
         ...(parsed.settings ?? {}),
+        zoomLevel:
+          typeof parsed.settings?.zoomLevel === 'number'
+            ? Math.max(0.7, Math.min(1.45, parsed.settings.zoomLevel))
+            : 1,
       },
     };
   } catch {

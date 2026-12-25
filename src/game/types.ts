@@ -272,6 +272,7 @@ export interface HudSnapshot {
   waveBanner: string | null;
   squad: SquadEntry[];
   squadCooldowns: Record<string, number>;
+  heroDashReadyPct: number;
   pendingDrafts: number;
   elapsed: number;
 }
@@ -290,6 +291,8 @@ export interface GameSettings {
   hapticsEnabled: boolean;
   autoRally: boolean;
   reduceMotion: boolean;
+  lowEndMode: boolean;
+  zoomLevel: number;
 }
 
 export interface MetaSave {

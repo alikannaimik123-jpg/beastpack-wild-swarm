@@ -164,3 +164,28 @@ test('camp upgrades, daily quests, map props, draft reroll, and revive work clea
   assert.equal(engine.reviveUsed, true);
   assert.ok(engine.heroHp > 0);
 });
+
+import { computeCameraTransform } from '../src/game/renderer';
+
+test('hero dash grants brief invulnerability and zoom camera stays clamped', () => {
+  const engine = new GameEngine('survival');
+  const startX = engine.heroX;
+  engine.moveInputX = 1;
+  engine.moveInputY = 0;
+  assert.equal(engine.triggerDash(), true);
+  assert.equal(engine.triggerDash(), false, 'Dash should respect cooldown');
+  assert.ok(engine.heroDashInvuln > 0);
+  engine.step(0.05);
+  assert.ok(engine.heroX > startX + 25, 'Dash should burst hero forward');
+
+  const hpBefore = engine.heroHp;
+  const attacker = engine.spawnUnit('enemy', 'bone_skirmisher', 1, engine.heroX + 10, engine.heroY);
+  attacker.attackTimer = 0;
+  engine.step(0.05);
+  assert.equal(engine.heroHp, hpBefore, 'Hero should dodge damage during dash invulnerability');
+
+  const wide = computeCameraTransform(1280, 720, 1100, 660, 0.7);
+  const close = computeCameraTransform(1280, 720, 1100, 660, 1.4);
+  assert.ok(close.scale > wide.scale, 'Zooming in should increase camera scale');
+  assert.ok(wide.visibleW <= 2200 + 1 && wide.visibleH <= 1320 + 1, 'Wide zoom must stay within world bounds');
+});
